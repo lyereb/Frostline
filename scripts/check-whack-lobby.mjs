@@ -20,16 +20,28 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     }
   }
 
-  async function open(userId, viewport) {
+  async function open(userId, viewport, nativeWindow = false) {
     const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', viewport })
     contexts.push(context)
-    await context.addInitScript(id => {
+    await context.addInitScript(({ id, nativeWindow }) => {
       window.Android = {
         JSQueryInitInfo: () => JSON.stringify({ user: {
           user_id: String(id), auth_token: `http-${id}`,
         } }),
       }
-    }, userId)
+      if (!nativeWindow) return
+      window.nativeWindowCalls = []
+      window.Android.hide = function (...args) {
+        window.nativeWindowCalls.push(['hide', ...args])
+        return this === window.Android
+      }
+      window.Android.close = function (...args) {
+        window.nativeWindowCalls.push(['close', ...args])
+        return this === window.Android && !window.rejectNativeClose
+      }
+      window.Android.exit = () => window.nativeWindowCalls.push(['exit'])
+      window.WKWebViewJavascriptBridge = { close: () => window.nativeWindowCalls.push(['wrongBridge']) }
+    }, { id: userId, nativeWindow })
     const page = await context.newPage()
     await page.routeWebSocket('**/ws?*', socket => {
       socket.onMessage(raw => {
@@ -109,7 +121,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
   try {
     const mobile = { width: 360, height: 620 }
     const host = await open(20001, mobile)
-    const guest = await open(20002, mobile)
+    const guest = await open(20002, mobile, true)
     const spectator = await open(20003, { width: 390, height: 844 })
     assert.equal(await guest.getByRole('button', { name: '报名', exact: true }).count(), 0)
     const emptySeat = guest.getByRole('button', { name: '加入红方' })
@@ -132,13 +144,12 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.ok(left && left.x <= 12 && left.y < 20)
     assert.ok(right && right.y < 20 && mobile.width - (right.x + right.width) <= 12)
     assert.ok(debug && debug.y >= right.y + right.height && mobile.width - (debug.x + debug.width) <= 12)
+    const toast = host.locator('.whack-sdk-toast[data-visible]')
     await minimize.click()
-    await host.locator('.whack-duel').waitFor({ state: 'hidden' })
-    await host.getByRole('button', { name: '展开大厅' }).click()
+    assert.equal(await toast.innerText(), '宿主未提供最小化接口')
     await host.locator('.whack-duel').waitFor()
     await close.click()
-    const toast = host.locator('.whack-sdk-toast[data-visible]')
-    assert.equal(await toast.innerText(), '当前环境无法关闭游戏')
+    assert.equal(await toast.innerText(), '宿主未提供关闭游戏接口')
     await start.click({ force: true })
     assert.equal(await toast.innerText(), '等待玩家加入')
     assert.equal(status, 1)
@@ -149,8 +160,19 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       (await host.locator('.whack-duel-rules').boundingBox())?.height)
     assert.ok(await guest.locator('.whack-duel-rules-text').evaluate(el => el.scrollHeight > el.clientHeight))
     if (screenshotsDir) await guest.screenshot({ path: `${screenshotsDir}/whack-mobile-lobby.png` })
+    const guestMinimize = guest.getByRole('button', { name: '最小化大厅' })
+    const guestClose = guest.getByRole('button', { name: '关闭游戏' })
+    await guestMinimize.click()
     await emptySeat.click()
     await guest.getByRole('button', { name: '取消报名', exact: true }).waitFor()
+    await guestMinimize.click()
+    await guest.evaluate(() => { window.rejectNativeClose = true })
+    await guestClose.click()
+    assert.equal(await guest.locator('.whack-sdk-toast[data-visible]').innerText(), '当前无法关闭游戏')
+    await guest.evaluate(() => { window.rejectNativeClose = false })
+    assert.deepEqual(await guest.evaluate(() => window.nativeWindowCalls), [
+      ['hide', '31', 0], ['hide', '31', 1], ['close', '31'],
+    ])
     await start.click()
     for (const page of [host, guest]) {
       await page.locator('.whack-sdk-game #frostline [data-screen="hud"].is-active').waitFor()
@@ -191,6 +213,10 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     }
     await statusLabel.waitFor({ state: 'hidden' })
     assert.equal(scores.size, 2)
+    await guest.getByRole('button', { name: '退出游戏' }).click()
+    assert.deepEqual(await guest.evaluate(() => window.nativeWindowCalls), [
+      ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'],
+    ])
     console.log('smoke: both WhackGameSDK players joined, raced, submitted metres, and received the WIM result')
     console.log('smoke: spectator dismissed the start notice from outside and stayed in the lobby')
   } finally {
