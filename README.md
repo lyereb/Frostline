@@ -37,12 +37,13 @@ The SDK submits the score to `POST /games/room/result` and displays the winner f
 
 Configure Frostline on the game server with the `MAX_SCORE` rule, `result_direction: 2`, and
 `rule_config: "{\"unit\":\"米\"}"`. Allow time for the 60-second race and the final score request before
-the server's deadline. For separate API/WIM hosts, set `roomApiBaseUrl` and `roomWsUrl` in
-`public/sdk.config.json`. The defaults use the page's origin for the HTTP API and its `/ws` for WIM.
+the server's deadline. The release script sets `roomApiBaseUrl` per archive. For a separate WIM host,
+set `roomWsUrl` in `public/sdk.config.json`. By default the SDK uses `/ws` on the API host for WIM.
 
 On Windows, install the project dependencies once with `npx --yes pnpm@10.18.0 install --frozen-lockfile`.
-Then run `打包游戏.cmd` to build `release/Game.zip` with `version.json` beside `index.html`. The script
-uses `npm run build` and the installed project tools.
+Run `打包游戏.cmd` once to build `release/Game-test.zip` for `https://api-test.whackgroup.com` and
+`release/Game.zip` for `https://api.whackgroup.com`. Both contain `sdk.config.json` and `version.json`
+beside `index.html`. The script builds the game once with `npm run build`.
 To refresh the bundled SDK, run `npm pack --pack-destination <Frostline>/vendor` in the SDK repository,
 then reinstall the matching archive in Frostline with `pnpm add whack-game-sdk@file:vendor/<archive>`.
 
