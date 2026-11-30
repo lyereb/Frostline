@@ -55,7 +55,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
         case '/games/room/info':
           await respond({ ...room, result_rules: [rule], status, locked: false, creator: { user_id: 20001 },
             user: { user_id: userId, wim: { token: `wim-${userId}` } }, players,
-            game_rule: '滑行距离最远者获胜。\n'.repeat(12) })
+            game_rule: Array(userId === 20001 ? 4 : 12).fill('滑行距离最远者获胜。').join('\n') })
           break
         case '/games/room/apply': {
           const user = { user_id: userId, nick_name: '滑手二' }
@@ -142,7 +142,11 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     await start.click({ force: true })
     assert.equal(await toast.innerText(), '等待玩家加入')
     assert.equal(status, 1)
-    assert.equal((await guest.locator('.whack-duel-rules').boundingBox())?.height, 80)
+    assert.ok(await host.locator('.whack-duel-rules-text').evaluate(el =>
+      el.scrollHeight <= el.clientHeight &&
+      Math.abs(el.getBoundingClientRect().height - 4 * parseFloat(getComputedStyle(el).lineHeight)) < 1))
+    assert.equal((await guest.locator('.whack-duel-rules').boundingBox())?.height,
+      (await host.locator('.whack-duel-rules').boundingBox())?.height)
     assert.ok(await guest.locator('.whack-duel-rules-text').evaluate(el => el.scrollHeight > el.clientHeight))
     if (screenshotsDir) await guest.screenshot({ path: `${screenshotsDir}/whack-mobile-lobby.png` })
     await emptySeat.click()
