@@ -73,6 +73,7 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
       })
     })
     let calls = 0
+    let roomStatus = 1
     await page.route('**/games/room/info', async route => {
       calls++
       assert.equal(route.request().headers().authorization, 'Bearer test-http-secret')
@@ -80,16 +81,22 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
         await route.fulfill({ status: 503, json: { code: 503 } })
         return
       }
+      if (roomStatus === 404) {
+        await route.fulfill({ status: 404, json: { code: 404, msg: '房间或游戏不存在' } })
+        return
+      }
       const wim = calls === 2 ? undefined : { token: `test-wim-secret-${calls}`, expires_in: 7200 }
       await route.fulfill({ json: { code: 0, data: {
-        ...room, status: 1, locked: false, creator: { user_id: 20001 }, user: { user_id: 20001, wim },
+        ...room, status: roomStatus, locked: roomStatus !== 1, creator: { user_id: 20001 }, user: { user_id: 20001, wim },
         players: [{ index: 1, status: 1, user: { user_id: 20001 } }],
       } } })
     })
     let connections = 0
+    let currentSocket
     let notifySilentConnection
     await page.routeWebSocket('**/ws?*', socket => {
       connections++
+      currentSocket = socket
       assert.equal(new URL(socket.url()).searchParams.get('token'), `test-wim-secret-${calls}`)
       if (connections === 1) {
         socket.close({ code: 1011 })
@@ -147,13 +154,42 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     await page.clock.fastForward(11_000)
     await checkFailure(page, /WIM 加入聊天室超时/)
 
+    for (const signal of ['event', 254, 404]) {
+      roomStatus = 1
+      await page.goto(roomUrl)
+      await page.locator('.whack-sdk-status[data-connection="open"]').waitFor({ state: 'attached' })
+      const callsBeforeRelease = calls
+      if (signal === 'event') {
+        currentSocket.send(JSON.stringify({ type: 'room.released', payload: { room_id: room.chat_room_id } }))
+      } else {
+        roomStatus = signal
+        currentSocket.close({ code: 1000 })
+      }
+      const released = page.getByRole('dialog', { name: '房间已经被释放' })
+      await released.waitFor()
+      assert.equal(calls, callsBeforeRelease + (signal === 'event' ? 0 : 1))
+      assert.equal(await page.getByRole('dialog', { name: '服务器连接失败' }).count(), 0)
+      assert.equal(await page.locator('.whack-duel-seat[aria-disabled="false"]').count(), 0)
+      await released.getByRole('button', { name: '知道了' }).click()
+      await page.getByRole('button', { name: '调试', exact: true }).click()
+      const debug = page.getByRole('dialog', { name: '调试' })
+      assert.equal(await debug.getByRole('button', { name: '重新连接' }).isVisible(), false)
+      assert.doesNotMatch(await debug.locator('pre').innerText(), /服务器连接失败/)
+      await debug.getByRole('button', { name: '关闭', exact: true }).click()
+    }
+    roomStatus = 255
+    const socketsBefore = connections
+    await page.goto(roomUrl)
+    await page.getByRole('dialog', { name: '房间已经被释放' }).waitFor()
+    assert.equal(connections, socketsBefore)
+
     await page.route('**/sdk.config.json', route => route.fulfill({ status: 404 }))
     await page.goto(roomUrl)
     await page.getByRole('dialog', { name: '服务器连接失败' }).waitFor()
     assert.equal(await page.getByRole('button', { name: '调试', exact: true }).count(), 0)
     assert.equal(await page.locator('.whack-sdk > .whack-sdk-header').count(), 0)
     assert.equal(await page.locator('#whack-root [data-screen="lobby"]').isVisible(), true)
-    console.log('smoke: SDK lobby retained on invalid room links, missing App login, HTTP and WebSocket failures')
+    console.log('smoke: SDK lobby distinguishes released rooms from HTTP and WebSocket failures')
   } finally {
     await context.close()
   }
