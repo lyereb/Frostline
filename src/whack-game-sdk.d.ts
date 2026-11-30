@@ -18,6 +18,7 @@ declare module 'whack-game-sdk' {
     appBridge: AppBridge
     requireCommunityRoom: boolean
     title: string
+    onAppUser?(): void
     game: {
       start(context: RoundContext): Promise<void>
       stop(): void

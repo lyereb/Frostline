@@ -144,6 +144,21 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.ok(left && left.x <= 12 && left.y < 20)
     assert.ok(right && right.y < 20 && mobile.width - (right.x + right.width) <= 12)
     assert.ok(debug && debug.y >= right.y + right.height && mobile.width - (debug.x + debug.width) <= 12)
+    const insets = await host.locator('.whack-sdk').evaluate(shell => {
+      const root = shell.parentElement
+      const override = '--whack-lobby-toolbar-top-inset'
+      const simulatedInset = '--whack-safe-area-top'
+      const toolbar = shell.querySelector('.whack-duel-toolbar')
+      const appOverride = root.style.getPropertyValue(override)
+      shell.style.setProperty(simulatedInset, '32px')
+      const appTop = toolbar.getBoundingClientRect().top
+      root.style.removeProperty(override)
+      const defaultTop = toolbar.getBoundingClientRect().top
+      root.style.setProperty(override, appOverride)
+      shell.style.removeProperty(simulatedInset)
+      return { appTop, defaultTop }
+    })
+    assert.deepEqual(insets, { appTop: 8, defaultTop: 40 })
     const toast = host.locator('.whack-sdk-toast[data-visible]')
     await minimize.click()
     assert.equal(await toast.innerText(), '宿主未提供最小化接口')

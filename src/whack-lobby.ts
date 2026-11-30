@@ -4,12 +4,20 @@ import type { FrostlineGame } from './main'
 
 export async function startWhackLobby(root: HTMLElement, surface: HTMLElement, ready: Promise<FrostlineGame>): Promise<void> {
   const appBridge = createAppBridge()
+  function useAppToolbarInset() {
+    const { Android } = window as Window & { Android?: { JSQueryInitInfo?: unknown } }
+    if (typeof Android?.JSQueryInitInfo === 'function') {
+      root.style.setProperty('--whack-lobby-toolbar-top-inset', '0px')
+    }
+  }
+  useAppToolbarInset()
   let activeGame: FrostlineGame | undefined
   const sdk = await createGameSdkFromConfig({
     root,
     appBridge,
     requireCommunityRoom: true,
     title: '霜线·零点',
+    onAppUser: useAppToolbarInset,
     game: {
       async start({ container, signal, finish }) {
         const game = await ready
