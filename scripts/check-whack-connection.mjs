@@ -135,7 +135,10 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
 
     await page.route('**/sdk.config.json', route => route.fulfill({ status: 404 }))
     await page.goto(roomUrl)
-    await checkFailure(page, /读取大厅配置[\s\S]+HTTP 404/)
+    await page.getByRole('dialog', { name: '服务器连接失败' }).waitFor()
+    assert.equal(await page.getByRole('button', { name: '调试', exact: true }).count(), 0)
+    assert.equal(await page.locator('.whack-sdk > .whack-sdk-header').count(), 0)
+    assert.equal(await page.locator('#whack-root [data-screen="lobby"]').isVisible(), true)
     console.log('smoke: SDK lobby retained on invalid room links, missing App login, HTTP and WebSocket failures')
   } finally {
     await context.close()

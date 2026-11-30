@@ -41,9 +41,10 @@ the server's deadline. The release script sets `roomApiBaseUrl` per archive. For
 set `roomWsUrl` in `public/sdk.config.json`. By default the SDK uses `/ws` on the API host for WIM.
 
 On Windows, install the project dependencies once with `npx --yes pnpm@10.18.0 install --frozen-lockfile`.
-Run `打包游戏.cmd` once to build `release/Game-test.zip` for `https://api-test.whackgroup.com` and
-`release/Game.zip` for `https://api.whackgroup.com`. Both contain `sdk.config.json` and `version.json`
-beside `index.html`. The script builds the game once with `npm run build`.
+Run `打包游戏.cmd` once to build `release/Game-test.zip` for `https://api-test.whackgroup.com` with the
+lobby debug button enabled and `release/Game.zip` for `https://api.whackgroup.com` with it disabled.
+Both contain `sdk.config.json` and `version.json` beside `index.html`. The script builds the game once
+with `npm run build`.
 To refresh the bundled SDK, run `npm pack --pack-destination <Frostline>/vendor` in the SDK repository,
 then reinstall the matching archive in Frostline with `pnpm add whack-game-sdk@file:vendor/<archive>`.
 
