@@ -37,8 +37,8 @@ The SDK submits the score to `POST /games/room/result` and displays the winner f
 
 Configure Frostline on the game server with the `MAX_SCORE` rule, `result_direction: 2`, and
 `rule_config: "{\"unit\":\"米\"}"`. Allow time for the 60-second race and the final score request before
-the server's deadline. The release script sets `roomApiBaseUrl` per archive. For a separate WIM host,
-set `roomWsUrl` in `public/sdk.config.json`. By default the SDK uses `/ws` on the API host for WIM.
+the server's deadline. The release script sets `roomApiBaseUrl` and `roomWsUrl` per archive. The test
+archive uses `wss://api-test.whackgroup.com/im/ws` and production uses `wss://api.whackgroup.com/ws`.
 
 On Windows, install the project dependencies once with `npx --yes pnpm@10.18.0 install --frozen-lockfile`.
 Run `打包游戏.cmd` once to build `release/Game-test.zip` for `https://api-test.whackgroup.com` with the
