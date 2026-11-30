@@ -60,12 +60,17 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     // A complete room link still keeps the lobby visible on an API error.
     await context.addInitScript(() => {
       window.initInfoCalls = 0
+      window.nativeCloseCalls = []
       window.Android = {
         JSQueryInitInfo() {
           window.initInfoCalls++
           return JSON.stringify({ user: {
             user_id: '20001', nickname: '测试玩家', auth_token: 'test-http-secret', im_token: 'native-wim-secret',
           } })
+        },
+        close(...args) {
+          window.nativeCloseCalls.push(args)
+          return true
         },
       }
       Object.defineProperty(window, 'NativeTestBridge', {
@@ -153,6 +158,7 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     await socketCreated
     await page.clock.fastForward(11_000)
     await checkFailure(page, /WIM 加入聊天室超时/)
+    assert.deepEqual(await page.evaluate(() => window.nativeCloseCalls), [])
 
     for (const signal of ['event', 254, 404]) {
       roomStatus = 1
@@ -170,7 +176,8 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
       assert.equal(calls, callsBeforeRelease + (signal === 'event' ? 0 : 1))
       assert.equal(await page.getByRole('dialog', { name: '服务器连接失败' }).count(), 0)
       assert.equal(await page.locator('.whack-duel-seat[aria-disabled="false"]').count(), 0)
-      await released.getByRole('button', { name: '知道了' }).click()
+      await released.getByRole('button', { name: '确定', exact: true }).click()
+      assert.deepEqual(await page.evaluate(() => window.nativeCloseCalls), [[room.game_id]])
       await page.getByRole('button', { name: '调试', exact: true }).click()
       const debug = page.getByRole('dialog', { name: '调试' })
       assert.equal(await debug.getByRole('button', { name: '重新连接' }).isVisible(), false)
@@ -180,8 +187,9 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     roomStatus = 255
     const socketsBefore = connections
     await page.goto(roomUrl)
-    await page.getByRole('dialog', { name: '房间已经被释放' }).waitFor()
+    await page.getByRole('dialog', { name: '房间已经被释放' }).getByRole('button', { name: '确定', exact: true }).click()
     assert.equal(connections, socketsBefore)
+    assert.deepEqual(await page.evaluate(() => window.nativeCloseCalls), [[room.game_id]])
 
     await page.route('**/sdk.config.json', route => route.fulfill({ status: 404 }))
     await page.goto(roomUrl)
