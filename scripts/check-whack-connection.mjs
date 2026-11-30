@@ -11,7 +11,7 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     await notice.waitFor()
     assert.equal(await page.locator('#frostline').isVisible(), false)
     assert.equal(await page.locator('.whack-sdk > .whack-sdk-header').count(), 0)
-    assert.equal(await page.locator('.whack-duel-seat:enabled').count(), 0)
+    assert.equal(await page.locator('.whack-duel-seat[aria-disabled="false"]').count(), 0)
     assert.equal(await notice.getByRole('button').count(), 1)
     await notice.getByRole('button', { name: '知道了' }).click()
     assert.equal(await page.getByRole('button', { name: '报名', exact: true }).count(), 0)
