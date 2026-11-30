@@ -28,7 +28,7 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     const log = await logDialog.locator('pre').innerText()
     assert.match(log, /服务器连接失败/)
     assert.match(log, expectedLog)
-    assert.doesNotMatch(log, /test-http-secret|test-wim-secret|fake-url-secret/)
+    assert.doesNotMatch(log, /test-http-secret|test-wim-secret|native-wim-secret|fake-url-secret/)
     await logDialog.getByRole('button', { name: '关闭', exact: true }).click()
   }
 
@@ -61,7 +61,7 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
         JSQueryInitInfo() {
           window.initInfoCalls++
           return JSON.stringify({ user: {
-            user_id: '20001', nickname: '测试玩家', auth_token: 'test-http-secret', im_token: 'test-wim-secret',
+            user_id: '20001', nickname: '测试玩家', auth_token: 'test-http-secret', im_token: 'native-wim-secret',
           } })
         },
       }
@@ -72,12 +72,14 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     let calls = 0
     await page.route('**/games/room/info', async route => {
       calls++
+      assert.equal(route.request().headers().authorization, 'Bearer test-http-secret')
       if (calls === 1) {
         await route.fulfill({ status: 503, json: { code: 503 } })
         return
       }
+      const wim = calls === 2 ? undefined : { token: `test-wim-secret-${calls}`, expires_in: 7200 }
       await route.fulfill({ json: { code: 0, data: {
-        ...room, status: 1, locked: false, creator: { user_id: 20001 }, user: { user_id: 20001 },
+        ...room, status: 1, locked: false, creator: { user_id: 20001 }, user: { user_id: 20001, wim },
         players: [{ index: 1, status: 1, user: { user_id: 20001 } }],
       } } })
     })
@@ -85,6 +87,7 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     let notifySilentConnection
     await page.routeWebSocket('**/ws?*', socket => {
       connections++
+      assert.equal(new URL(socket.url()).searchParams.get('token'), `test-wim-secret-${calls}`)
       if (connections === 1) {
         socket.close({ code: 1011 })
         return
@@ -109,22 +112,30 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     assert.match(debugLog, new RegExp(`HTTP 响应 #${requestId}`))
     assert.match(debugLog, /"Authorization": "\[已隐藏\]"/)
     assert.match(debugLog, /"status": 503/)
-    assert.match(debugLog, /JSQueryInitInfo 调用成功[\s\S]+"bridge": "window.Android"[\s\S]+"id": "20001"[\s\S]+"hasHttpCredential": true[\s\S]+"hasWimCredential": true/)
-    assert.doesNotMatch(debugLog, /test-http-secret|test-wim-secret/)
+    assert.match(debugLog, /JSQueryInitInfo 调用成功[\s\S]+"bridge": "window.Android"[\s\S]+"id": "20001"[\s\S]+"hasHttpCredential": true/)
+    assert.doesNotMatch(debugLog, /test-http-secret|test-wim-secret|native-wim-secret/)
     assert.equal(await page.evaluate(() => window.initInfoCalls), 2)
     await page.getByRole('button', { name: '扫描原生桥' }).click()
     const bridgeLog = await page.locator('.whack-duel-log-dialog pre').innerText()
     assert.match(bridgeLog, /原生桥扫描结果[\s\S]+window\.Android[\s\S]+JSQueryInitInfo[\s\S]+window\.NativeTestBridge[\s\S]+postMessage/)
-    assert.doesNotMatch(bridgeLog, /test-http-secret|test-wim-secret|test-bridge-secret/)
+    assert.doesNotMatch(bridgeLog, /test-http-secret|test-wim-secret|native-wim-secret|test-bridge-secret/)
     assert.equal(await page.evaluate(() => window.initInfoCalls), 2)
     if (screenshotsDir) await page.screenshot({ path: `${screenshotsDir}/whack-app-debug.png` })
     await page.getByRole('dialog', { name: '调试' }).getByRole('button', { name: '关闭', exact: true }).click()
     await reconnect(page)
+    await checkFailure(page, /房间信息缺少 WIM 登录凭证/)
+    assert.equal(connections, 0)
+    await reconnect(page)
     await checkFailure(page, /WIM WebSocket 连接已断开/)
     await reconnect(page)
     await page.locator('.whack-sdk-status[data-connection="open"]').waitFor({ state: 'attached' })
-    assert.equal(calls, 2)
+    assert.equal(calls, 4)
     assert.equal(connections, 2)
+    await page.getByRole('button', { name: '调试', exact: true }).click()
+    const wimLog = await page.locator('.whack-duel-log-dialog pre').innerText()
+    assert.match(wimLog, /"wim": \{\s+"token": "\[已隐藏\]"/)
+    assert.doesNotMatch(wimLog, /test-wim-secret|native-wim-secret/)
+    await page.getByRole('dialog', { name: '调试' }).getByRole('button', { name: '关闭', exact: true }).click()
 
     await page.clock.install()
     const socketCreated = new Promise(resolve => { notifySilentConnection = resolve })

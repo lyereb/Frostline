@@ -30,7 +30,8 @@ Open a live room using the App's room link:
 https://game.example.com/frostline/index.html?chat_room_id=G_123456&group_id=0&game_id=31
 ```
 
-Use the IDs from the App's room link. The SDK reads the player and tokens from the native App bridge.
+Use the IDs from the App's room link. The SDK reads the player and HTTP credential from the native
+App bridge, then connects to WIM with `data.user.wim.token` from `/games/room/info`.
 After both players are seated, the host starts the round and the WIM `game_start` broadcast starts the
 60-second distance race for both players. Frostline returns the local player's metres as `MAX_SCORE`.
 The SDK submits the score to `POST /games/room/result` and displays the winner from the WIM result.

@@ -26,7 +26,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     await context.addInitScript(id => {
       window.Android = {
         JSQueryInitInfo: () => JSON.stringify({ user: {
-          user_id: String(id), auth_token: `http-${id}`, im_token: `wim-${id}`,
+          user_id: String(id), auth_token: `http-${id}`,
         } }),
       }
     }, userId)
@@ -54,7 +54,8 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       switch (path) {
         case '/games/room/info':
           await respond({ ...room, result_rules: [rule], status, locked: false, creator: { user_id: 20001 },
-            user: { user_id: userId }, players, game_rule: '滑行距离最远者获胜。\n'.repeat(12) })
+            user: { user_id: userId, wim: { token: `wim-${userId}` } }, players,
+            game_rule: '滑行距离最远者获胜。\n'.repeat(12) })
           break
         case '/games/room/apply': {
           const user = { user_id: userId, nick_name: '滑手二' }
