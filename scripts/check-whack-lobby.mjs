@@ -118,6 +118,15 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       const bounds = await button.boundingBox()
       assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= mobile.height)
     }
+    const versus = await host.locator('.whack-duel-versus').boundingBox()
+    const seat = await host.locator('.whack-duel-seat[data-slot="0"]').boundingBox()
+    assert.ok(versus && seat)
+    const centerY = versus.y + versus.height / 2
+    assert.ok(Math.abs(centerY - (seat.y + seat.height / 2)) < 1)
+    assert.ok(centerY > mobile.height * 0.4 && centerY < mobile.height / 2)
+    const debug = await host.getByRole('button', { name: '调试', exact: true }).boundingBox()
+    assert.ok(debug && debug.y >= 0 && debug.y < 20 && mobile.width - (debug.x + debug.width) <= 12)
+    assert.equal((await guest.locator('.whack-duel-rules').boundingBox())?.height, 80)
     assert.ok(await guest.locator('.whack-duel-rules-text').evaluate(el => el.scrollHeight > el.clientHeight))
     if (screenshotsDir) await guest.screenshot({ path: `${screenshotsDir}/whack-mobile-lobby.png` })
     await emptySeat.click()
