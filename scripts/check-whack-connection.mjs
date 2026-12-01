@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 620 } })
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseUrl).origin })
   const room = { group_id: '0', game_id: '31', chat_room_id: 'G_failure' }
   const roomUrl = `${baseUrl}?${new URLSearchParams(room)}`
 
@@ -150,7 +151,35 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     assert.deepEqual(await page.evaluate(() => window.nativeCloseCalls), [])
     assert.equal(await page.evaluate(() => window.initInfoCalls), 2)
     if (screenshotsDir) await page.screenshot({ path: `${screenshotsDir}/whack-app-debug.png` })
-    await page.getByRole('dialog', { name: '调试' }).getByRole('button', { name: '关闭', exact: true }).click()
+    const panel = page.getByRole('dialog', { name: '调试' })
+    const copy = panel.getByRole('button', { name: '复制日志', exact: true })
+    const fullLog = await panel.locator('pre').evaluate(log => {
+      log.scrollTop = 0
+      return log.textContent
+    })
+    const normalizeNewlines = text => text.replace(/\r\n/g, '\n')
+    await copy.click()
+    await panel.getByText('日志已复制', { exact: true }).waitFor()
+    assert.equal(normalizeNewlines(await page.evaluate(() => navigator.clipboard.readText())), fullLog)
+    assert.doesNotMatch(fullLog, /test-http-secret|test-wim-secret|native-wim-secret|test-bridge-secret/)
+
+    await page.evaluate(async () => {
+      window.testClipboard = navigator.clipboard
+      await window.testClipboard.writeText('clipboard sentinel')
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
+    })
+    await copy.click()
+    assert.equal(normalizeNewlines(await page.evaluate(() => window.testClipboard.readText())), fullLog)
+    await page.evaluate(() => {
+      delete navigator.clipboard
+      delete window.testClipboard
+    })
+
+    await panel.getByRole('button', { name: '清空日志', exact: true }).click()
+    await copy.click()
+    await panel.getByText('暂无日志可复制', { exact: true }).waitFor()
+    assert.equal(normalizeNewlines(await page.evaluate(() => navigator.clipboard.readText())), fullLog)
+    await panel.getByRole('button', { name: '关闭', exact: true }).click()
     await reconnect(page)
     await checkFailure(page, /房间信息缺少 WIM 登录凭证/)
     assert.equal(connections, 0)
