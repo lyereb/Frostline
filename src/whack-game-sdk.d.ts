@@ -1,8 +1,11 @@
 declare module 'whack-game-sdk' {
-  interface RoundContext {
+  interface PrepareRoundContext {
     container: HTMLElement
     payload: { resultRules: { rule_code: string }[] }
     signal: AbortSignal
+  }
+
+  interface RoundContext extends PrepareRoundContext {
     finish(data: { scores: { type: string; score: number }[] }): boolean
   }
 
@@ -22,6 +25,7 @@ declare module 'whack-game-sdk' {
     title: string
     onAppUser?(): void
     game: {
+      prepare?(context: PrepareRoundContext): Promise<void>
       start(context: RoundContext): Promise<void>
       stop(): void
     }

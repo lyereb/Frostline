@@ -5,7 +5,7 @@ import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { isNewBest, SAVE_KEY, SaveStore, type SaveData } from './engine/save'
 import type { Game } from './game/game'
-import { DistanceMatch } from './game/distance-match'
+import { DistanceMatch, MATCH_DURATION_MS } from './game/distance-match'
 import { betterRank } from './game/rules'
 import { sceneDefinition, sceneIdsForClears } from './game/scenes'
 import { TouchControls } from './ui/touch'
@@ -23,6 +23,7 @@ function registerPwa(): void {
 registerPwa()
 
 export type FrostlineGame = {
+  prepareDistanceMatch(): void
   playDistanceMatch(signal: AbortSignal): Promise<{ distanceMeters: number }>
   stop(): void
 }
@@ -193,11 +194,21 @@ async function boot(): Promise<FrostlineGame> {
   // Debug/test hook (read-only use): smoke tests inspect run state through it.
   ;(window as unknown as { __game: unknown }).__game = { game: g, ui, input, save, touch }
   return {
+    prepareDistanceMatch() {
+      g.setScene('glacier')
+      g.toTitle()
+      renderer.resize()
+      g.render(1, 0)
+      ui.setDistanceHud(true)
+      ui.updateHud({ ...g.hud(), time: MATCH_DURATION_MS / 1000, distanceMeters: 0, kmh: 0 })
+      ui.show('hud')
+    },
     async playDistanceMatch(signal) {
       signal.throwIfAborted()
       if (g.mode !== 'attract' && ui.screen !== 'distanceResults' && ui.screen !== 'results') {
         throw new Error('A run is already in progress')
       }
+      input.reset()
       const match = startRun(true)!
       loop.start()
       await new Promise<void>((resolve, reject) => {
@@ -237,7 +248,7 @@ function safeGet(key: string): string | null {
 
 const surface = document.querySelector<HTMLElement>('#frostline')!
 const root = document.querySelector<HTMLElement>('#whack-root')!
-// Prepare WebGL while the lobby loads so the opening broadcast starts the clock promptly.
+// Initialize WebGL while the lobby loads so the first race frame is ready for the countdown.
 const ready = boot()
 void ready.catch(error => console.error('Distance race initialization failed', error))
 void import('./whack-lobby').then(({ startWhackLobby }) => startWhackLobby(root, surface, ready))

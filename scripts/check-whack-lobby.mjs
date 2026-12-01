@@ -242,9 +242,33 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.deepEqual(await guest.evaluate(() => window.nativeWindowCalls), [
       ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'],
     ])
-    await start.click()
     for (const page of [host, guest]) {
-      await page.locator('.whack-sdk-game #frostline [data-screen="hud"].is-active').waitFor()
+      await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 5000))
+    }
+    await start.click({ force: true })
+    for (const page of [host, guest]) {
+      const surface = page.locator('.whack-sdk-game #frostline')
+      const countdown = page.locator('.whack-sdk-countdown-number')
+      await countdown.waitFor({ state: 'attached' })
+      const startZ = await page.evaluate(() => window.__game.game.sim.p.z)
+      for (const digit of ['3', '2', '1']) {
+        assert.equal(await countdown.innerText(), digit)
+        assert.equal(await surface.locator('canvas').isVisible(), true)
+        assert.equal(await surface.evaluate(el => el.inert), true)
+        assert.equal(await surface.locator('[data-hud="time"]').innerText(), '60 秒')
+        assert.equal(await surface.locator('[data-hud="distance"]').innerText(), '0 米')
+        assert.deepEqual(await page.evaluate(() => {
+          const { game } = window.__game
+          return { z: game.sim.p.z, racing: Boolean(game.distanceMatch) }
+        }), { z: startZ, racing: false })
+        if (screenshotsDir && page === host && digit === '3') {
+          await page.screenshot({ path: `${screenshotsDir}/19-whack-race-countdown.png` })
+        }
+        await page.clock.fastForward(1000)
+      }
+      assert.equal(await countdown.count(), 0)
+      assert.equal(await surface.evaluate(el => el.inert), false)
+      await page.clock.resume()
       await page.waitForFunction(() => window.__game.game.hud().distanceMeters > 3)
       assert.equal(await page.locator('.whack-duel-notice-dialog[open]').count(), 0)
     }
@@ -307,6 +331,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.deepEqual(await guest.evaluate(() => window.nativeWindowCalls), [
       ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'], ['close', '31'],
     ])
+    console.log('smoke: the race stayed at 60 seconds and 0 metres until the 3-2-1 countdown ended')
     console.log('smoke: a later WIM result filled in both players’ scores in metres')
     console.log('smoke: spectator dismissed the start notice from outside and stayed in the lobby')
   } finally {

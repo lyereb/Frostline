@@ -19,13 +19,19 @@ export async function startWhackLobby(root: HTMLElement, surface: HTMLElement, r
     title: '霜线·零点',
     onAppUser: useAppLobbyInset,
     game: {
-      async start({ container, payload, signal, finish }) {
+      async prepare({ container, signal }) {
         const game = await ready
         if (signal.aborted) return
         activeGame = game
         container.append(surface)
         surface.hidden = false
-        const { distanceMeters } = await game.playDistanceMatch(signal)
+        surface.inert = true
+        game.prepareDistanceMatch()
+      },
+      async start({ payload, signal, finish }) {
+        if (!activeGame) throw new Error('Distance match was not prepared')
+        surface.inert = false
+        const { distanceMeters } = await activeGame.playDistanceMatch(signal)
         if (signal.aborted) return
         const codes = payload.resultRules.length ? payload.resultRules.map(rule => rule?.rule_code) : [RESULT_RULE_CODES.DISTANCE]
         const scores = []
@@ -37,6 +43,7 @@ export async function startWhackLobby(root: HTMLElement, surface: HTMLElement, r
       },
       stop() {
         surface.hidden = true
+        surface.inert = false
         document.body.insertBefore(surface, root)
         activeGame?.stop()
         activeGame = undefined
