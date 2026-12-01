@@ -143,7 +143,7 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     const closeReport = JSON.parse(closeLog.split('关闭接口检查\n').at(-1))
     assert.equal(closeReport.selectedBridge, 'window.Android')
     assert.deepEqual(closeReport.bridges.find(({ path }) => path === 'window.Android'), {
-      path: 'window.Android', present: true, closeType: 'function', jsFunctionLength: 0,
+      path: 'window.Android', present: true, closeType: 'function', callHandlerType: 'undefined', jsFunctionLength: 0,
     })
     assert.equal(closeReport.sdkMethod, 'window.Android.close')
     assert.equal(closeReport.gameId, room.game_id)

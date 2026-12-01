@@ -131,7 +131,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
           if (scores.size === 2) {
             status = 250
             broadcast('whackgroup:game_pk_result', {
-              ...room, status,
+              status,
               winner_user_ids: [20001],
               players: [
                 { user_id: 20001, scores: [{ type: rule.rule_code, score: scores.get(20001) }] },
@@ -307,9 +307,13 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.equal(await host.locator('.whack-settlement-score dd').last().innerText(), '—')
     const highest = Math.max(...scores.values())
     broadcast('whackgroup:game_pk_result', {
-      ...room, status,
+      status,
       winner_user_ids: [...scores].filter(([, score]) => score === highest).map(([id]) => id),
-      players: [...scores].map(([id, score]) => ({ user_id: id, scores: [{ type: rule.rule_code, score }] })),
+      players: [...scores].map(([id, score]) => ({
+        user_id: id,
+        user: { user_id: id, nick_name: `结算滑手${id}` },
+        scores: [{ user_id: id, type: rule.rule_code, score }],
+      })),
     })
     await settlementDebug.getByRole('button', { name: '调用 JSQueryInitInfo' }).click()
     assert.match(await settlementDebug.locator('pre').innerText(), /JSQueryInitInfo 调用成功[\s\S]+"bridge": "window\.WKWebViewJavascriptBridge"[\s\S]+"id": "20001"/)
@@ -321,6 +325,9 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       const opponentScore = `${scores.get(opponentId) / 100} 米`
       await scoreLabels.last().filter({ hasText: opponentScore }).waitFor()
       assert.deepEqual(await scoreLabels.allInnerTexts(), [`${scores.get(playerId) / 100} 米`, opponentScore])
+      assert.deepEqual(await page.locator('.whack-settlement-player-id').allInnerTexts(), [
+        `结算滑手${playerId}`, `结算滑手${opponentId}`,
+      ])
       assert.equal(await page.locator('#frostline').isVisible(), false)
       assert.equal(await page.evaluate(() => window.__game.game.mode), 'attract')
       assert.equal(await page.getByRole('button', { name: '上传排行榜' }).count(), 0)
