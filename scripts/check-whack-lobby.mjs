@@ -130,11 +130,13 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
           await respond({})
           if (scores.size === 2) {
             status = 250
-            const highest = Math.max(...scores.values())
             broadcast('whackgroup:game_pk_result', {
               ...room, status,
-              winner_user_ids: [...scores].filter(([, score]) => score === highest).map(([id]) => id),
-              member_scores: [...scores].map(([id, score]) => ({ user_id: id, type: rule.rule_code, score })),
+              winner_user_ids: [20001],
+              players: [
+                { user_id: 20001, scores: [{ type: rule.rule_code, score: scores.get(20001) }] },
+                { user_id: 20002, scores: [] },
+              ],
             })
           }
           break
@@ -278,13 +280,23 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.match(await settlementDebug.locator('pre').innerText(), /\/games\/room\/result/)
     await guest.clock.fastForward(60_000)
     await host.locator('.whack-settlement[data-status="finished"]').waitFor({ state: 'attached' })
+    assert.equal(await host.locator('.whack-settlement-score dd').last().innerText(), '—')
+    const highest = Math.max(...scores.values())
+    broadcast('whackgroup:game_pk_result', {
+      ...room, status,
+      winner_user_ids: [...scores].filter(([, score]) => score === highest).map(([id]) => id),
+      players: [...scores].map(([id, score]) => ({ user_id: id, scores: [{ type: rule.rule_code, score }] })),
+    })
     await settlementDebug.getByRole('button', { name: '调用 JSQueryInitInfo' }).click()
     assert.match(await settlementDebug.locator('pre').innerText(), /JSQueryInitInfo 调用成功[\s\S]+"bridge": "window\.WKWebViewJavascriptBridge"[\s\S]+"id": "20001"/)
     await settlementDebug.getByRole('button', { name: '关闭', exact: true }).click()
-    for (const [playerId, page] of [[20001, host], [20002, guest]]) {
+    for (const [playerId, opponentId, page] of [[20001, 20002, host], [20002, 20001, guest]]) {
       await page.locator('.whack-settlement[data-status="finished"]').waitFor()
       assert.equal(await page.getByRole('button', { name: '调试', exact: true }).isVisible(), true)
-      assert.equal(await page.locator('.whack-settlement-score dd').first().innerText(), `${scores.get(playerId) / 100} 米`)
+      const scoreLabels = page.locator('.whack-settlement-score dd')
+      const opponentScore = `${scores.get(opponentId) / 100} 米`
+      await scoreLabels.last().filter({ hasText: opponentScore }).waitFor()
+      assert.deepEqual(await scoreLabels.allInnerTexts(), [`${scores.get(playerId) / 100} 米`, opponentScore])
       assert.equal(await page.locator('#frostline').isVisible(), false)
       assert.equal(await page.evaluate(() => window.__game.game.mode), 'attract')
       assert.equal(await page.getByRole('button', { name: '上传排行榜' }).count(), 0)
@@ -295,7 +307,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.deepEqual(await guest.evaluate(() => window.nativeWindowCalls), [
       ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'], ['close', '31'],
     ])
-    console.log('smoke: both players submitted centimetres and saw the WIM result in metres')
+    console.log('smoke: a later WIM result filled in both players’ scores in metres')
     console.log('smoke: spectator dismissed the start notice from outside and stayed in the lobby')
   } finally {
     await Promise.all(contexts.map(context => context.close()))
