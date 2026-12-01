@@ -50,7 +50,7 @@ async function boot(): Promise<FrostlineGame> {
     touch?.ensureTilt()
     if (!distanceRace) save.update({ attempts: save.data.attempts + 1 })
     game.setScene(distanceRace ? 'glacier' : save.data.selectedScene)
-    const match = distanceRace ? new DistanceMatch() : undefined
+    const match = distanceRace ? new DistanceMatch(game.level.checkpoints[0].z, game.level.finishZ) : undefined
     game.start(match)
     window.dispatchEvent(new Event('game:run-start'))
     const scene = sceneDefinition(game.sceneId)
@@ -214,7 +214,7 @@ async function boot(): Promise<FrostlineGame> {
       })
       signal.throwIfAborted()
       g.mode = 'ended'
-      return { distanceMeters: match.distanceMeters }
+      return { distanceMeters: match.bestDistanceMeters }
     },
     stop() {
       loop.stop()

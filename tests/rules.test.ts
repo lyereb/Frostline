@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSave, isNewBest, parseSave, SAVE_KEY, SaveStore } from '../src/engine/save'
 import { CONFIG } from '../src/game/config'
+import { DistanceMatch } from '../src/game/distance-match'
 import { betterRank, createRun, die, finish, formatTime, PAR_SECONDS, rankOf, reachCheckpoint, tick } from '../src/game/rules'
 
 describe('save', () => {
@@ -79,4 +80,24 @@ describe('run rules', () => {
     expect(formatTime(5)).toBe('0:05.00')
     expect(formatTime(-1)).toBe('0:00.00')
   })
+})
+
+it('keeps the farthest distance across laps and checkpoint rollbacks', () => {
+  const match = new DistanceMatch(0, 1000)
+  match.recordPosition(1001)
+  expect(match.distanceMeters).toBe(1000)
+
+  match.completeLap()
+  expect(match.bestDistanceMeters).toBe(1000)
+  match.recordPosition(348.9)
+  expect(match.distanceMeters).toBe(1348)
+  expect(match.bestDistanceMeters).toBe(1348)
+
+  match.recordPosition(300)
+  expect(match.distanceMeters).toBe(1300)
+  expect(match.bestDistanceMeters).toBe(1348)
+  match.recordPosition(348.9)
+  expect(match.distanceMeters).toBe(1348)
+  match.recordPosition(370)
+  expect(match.bestDistanceMeters).toBe(1370)
 })

@@ -148,6 +148,7 @@ export class Game {
     if (this.mode !== 'playing' && this.mode !== 'paused' && this.mode !== 'dying') return
     this.run = die(this.run)
     respawn(this.sim, this.level)
+    this.distanceMatch?.recordPosition(this.sim.p.z)
     this.mode = 'playing'
     this.snapView()
     this.hooks.respawned()
@@ -248,9 +249,11 @@ export class Game {
       slamPressed: this.input.consume('sprint') || this.input.consume('dash'),
     }
     this.events.length = 0
-    const fromZ = p.z
     stepSim(this.sim, this.level, inp, dt, this.events)
-    this.distanceMatch?.recordStep(fromZ, Math.min(p.z, this.level.finishZ))
+    if (this.distanceMatch) {
+      this.distanceMatch.recordPosition(p.z)
+      if (this.sim.dead) this.distanceMatch.recordPosition(this.level.checkpoints[this.sim.cp].z)
+    }
     this.cur.set(this.sim.p.x, this.sim.p.y, this.sim.p.z)
     this.handleEvents(true)
   }
@@ -318,6 +321,7 @@ export class Game {
         case 'finish':
           if (!live) break
           if (this.distanceMatch) {
+            this.distanceMatch.completeLap()
             this.sim = createSim(this.level, 0)
             this.snapView()
             this.hooks.section(this.level.sections[0].key, null)

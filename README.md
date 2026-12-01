@@ -43,16 +43,17 @@ archive uses `wss://api-test.whackgroup.com/im/ws` and production uses `wss://ap
 
 On Windows, install the project dependencies once with `npx --yes pnpm@10.18.0 install --frozen-lockfile`.
 Run `打包游戏.cmd` once to build `release/Game-test.zip` for `https://api-test.whackgroup.com` with the
-lobby debug button enabled and `release/Game.zip` for `https://api.whackgroup.com` with it disabled.
+lobby and settlement debug buttons enabled and `release/Game.zip` for `https://api.whackgroup.com` with them disabled.
 Both contain `sdk.config.json` and `version.json` beside `index.html`. The script builds the game once
 with `npm run build`.
 To refresh the bundled SDK, run `npm pack --pack-destination <Frostline>/vendor` in the SDK repository,
 then reinstall the matching archive in Frostline with `pnpm add whack-game-sdk@file:vendor/<archive>`.
 
 All players start on the glacier course with a 60-second real-time clock.
-The score is the cumulative forward distance skied, rounded down to whole metres. Respawning
-costs time, the teleport adds no distance, and skiing the same stretch again counts. Crossing
-the finish starts another lap. The clock continues in the background; a suspended page delivers
+The score is the farthest distance reached during the round, rounded down to whole metres.
+Distance includes completed laps and progress through the current lap. A crash rolls back current
+progress to the last checkpoint while preserving the best distance and keeping the clock running.
+Crossing the finish starts another lap. The clock continues in the background; a suspended page delivers
 its result when the browser resumes.
 
 The standalone visual scripts in `scripts/shots.mjs` and `scripts/poses.mjs` run against the single-player build on `main`.

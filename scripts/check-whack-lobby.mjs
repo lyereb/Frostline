@@ -20,10 +20,40 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     }
   }
 
+  async function checkButtonSound(page, activate) {
+    const before = await page.evaluate(() => window.sdkButtonToneStarts)
+    await activate()
+    await page.waitForFunction(count => window.sdkButtonToneStarts > count, before)
+    assert.equal(await page.evaluate(() => window.sdkButtonToneStarts), before + 1)
+  }
+
   async function open(userId, viewport, nativeWindow = false) {
     const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', viewport })
     contexts.push(context)
     await context.addInitScript(({ id, nativeWindow }) => {
+      window.sdkButtonToneStarts = 0
+      const startTone = OscillatorNode.prototype.start
+      OscillatorNode.prototype.start = function (...args) {
+        startTone.apply(this, args)
+        if (this.context !== window.__game?.game.audio.ctx) window.sdkButtonToneStarts++
+      }
+      if (nativeWindow === 'ios') {
+        window.webkit = { messageHandlers: { iOS_Native_InjectJavascript: {
+          postMessage() {
+            setTimeout(() => {
+              const bridge = { callHandler(method, data, reply) {
+                if (method !== 'JSQueryInitInfo' || data !== null) throw new Error('Unexpected iOS login request')
+                reply({ user: { user_id: id, auth_token: `http-${id}` } })
+              } }
+              window.WKWebViewJavascriptBridge = bridge
+              const callbacks = window.WKWVJBCallbacks
+              delete window.WKWVJBCallbacks
+              callbacks.forEach(ready => ready(bridge))
+            }, 0)
+          },
+        } } }
+        return
+      }
       window.Android = {
         JSQueryInitInfo: () => JSON.stringify({ user: {
           user_id: String(id), auth_token: `http-${id}`,
@@ -37,6 +67,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       }
       window.Android.close = function (...args) {
         window.nativeWindowCalls.push(['close', ...args])
+        if (window.throwNativeClose) throw new Error('Error invoking close: Method not found')
         return this === window.Android && !window.rejectNativeClose
       }
       window.Android.exit = () => window.nativeWindowCalls.push(['exit'])
@@ -73,6 +104,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
           const user = { user_id: userId, nick_name: '滑手二' }
           assert.equal(params.get('status'), '1')
           assert.equal(params.get('index'), '2')
+          assert.equal(params.get('user_id'), String(userId))
           players.push({ index: 2, status: 1, user })
           await respond(null)
           broadcast('game_room_apply', { user, index: 2 })
@@ -87,6 +119,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
           break
         case '/games/room/result': {
           assert.equal(params.get('completed'), 'true')
+          assert.equal(params.has('user_id'), false)
           const submitted = JSON.parse(params.get('scores'))
           assert.equal(submitted.length, 1)
           assert.deepEqual(Object.keys(submitted[0]).sort(), ['score', 'type'])
@@ -120,7 +153,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
 
   try {
     const mobile = { width: 360, height: 620 }
-    const host = await open(20001, mobile)
+    const host = await open(20001, mobile, 'ios')
     const guest = await open(20002, mobile, true)
     const spectator = await open(20003, { width: 390, height: 844 })
     assert.equal(await guest.getByRole('button', { name: '报名', exact: true }).count(), 0)
@@ -144,7 +177,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.ok(left && left.x <= 12 && left.y < 20)
     assert.ok(right && right.y < 20 && mobile.width - (right.x + right.width) <= 12)
     assert.ok(debug && debug.y >= right.y + right.height && mobile.width - (debug.x + debug.width) <= 12)
-    const insets = await host.locator('.whack-sdk').evaluate(shell => {
+    const insets = await guest.locator('.whack-sdk').evaluate(shell => {
       const root = shell.parentElement
       const override = '--whack-lobby-top-inset'
       const simulatedInset = '--whack-safe-area-top'
@@ -161,14 +194,14 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       return { appTop, appPadding, defaultTop, defaultPadding }
     })
     assert.deepEqual(insets, { appTop: 8, appPadding: '0px', defaultTop: 40, defaultPadding: '32px' })
-    const toast = host.locator('.whack-sdk-toast[data-visible]')
-    await minimize.click()
-    assert.equal(await toast.innerText(), '宿主未提供最小化接口')
-    await host.locator('.whack-duel').waitFor()
-    await close.click()
-    assert.equal(await toast.innerText(), '宿主未提供关闭游戏接口')
+    const spectatorToast = spectator.locator('.whack-sdk-toast[data-visible]')
+    await spectator.getByRole('button', { name: '最小化大厅' }).click()
+    assert.equal(await spectatorToast.innerText(), '宿主未提供最小化接口')
+    await spectator.locator('.whack-duel').waitFor()
+    await spectator.getByRole('button', { name: '关闭游戏' }).click()
+    assert.equal(await spectatorToast.innerText(), '宿主未提供关闭游戏接口')
     await start.click({ force: true })
-    assert.equal(await toast.innerText(), '等待玩家加入')
+    assert.equal(await host.locator('.whack-sdk-toast[data-visible]').innerText(), '等待玩家加入')
     assert.equal(status, 1)
     assert.ok(await host.locator('.whack-duel-rules-text').evaluate(el =>
       el.scrollHeight <= el.clientHeight &&
@@ -179,16 +212,33 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     if (screenshotsDir) await guest.screenshot({ path: `${screenshotsDir}/whack-mobile-lobby.png` })
     const guestMinimize = guest.getByRole('button', { name: '最小化大厅' })
     const guestClose = guest.getByRole('button', { name: '关闭游戏' })
-    await guestMinimize.click()
-    await emptySeat.click()
+    assert.equal(await guest.evaluate(() => window.sdkButtonToneStarts), 0)
+    await checkButtonSound(guest, () => guestMinimize.press('Enter'))
+    await checkButtonSound(guest, () => emptySeat.click())
     await guest.getByRole('button', { name: '取消报名', exact: true }).waitFor()
     await guestMinimize.click()
     await guest.evaluate(() => { window.rejectNativeClose = true })
     await guestClose.click()
     assert.equal(await guest.locator('.whack-sdk-toast[data-visible]').innerText(), '当前无法关闭游戏')
-    await guest.evaluate(() => { window.rejectNativeClose = false })
+    await guest.evaluate(() => {
+      window.rejectNativeClose = false
+      window.throwNativeClose = true
+    })
+    await guestClose.click()
+    assert.equal(await guest.locator('.whack-sdk-toast[data-visible]').innerText(), '关闭游戏失败，请重试')
+    await checkButtonSound(guest, () => guest.getByRole('button', { name: '调试', exact: true }).click())
+    const closeDebug = guest.getByRole('dialog', { name: '调试' })
+    const closeLog = await closeDebug.locator('pre').innerText()
+    assert.match(closeLog, /关闭游戏被宿主拒绝[\s\S]+"returnValue": false/)
+    const closeFailure = JSON.parse(closeLog.split('关闭游戏调用失败\n').at(-1))
+    assert.deepEqual(closeFailure, {
+      source: 'lobby', method: 'window.Android.close', gameId: '31', gameIdType: 'string',
+      message: 'Error invoking close: Method not found',
+    })
+    await checkButtonSound(guest, () => closeDebug.getByRole('button', { name: '关闭', exact: true }).click())
+    await guest.evaluate(() => { window.throwNativeClose = false })
     assert.deepEqual(await guest.evaluate(() => window.nativeWindowCalls), [
-      ['hide', '31', 0], ['hide', '31', 1], ['close', '31'],
+      ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'],
     ])
     await start.click()
     for (const page of [host, guest]) {
@@ -214,13 +264,25 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.equal(await lateSpectator.locator('.whack-duel-match-status').isVisible(), true)
     assert.equal(await lateSpectator.locator('.whack-duel-notice-dialog[open]').count(), 0)
 
-    await checkDistanceMatch(host)
-    await host.clock.fastForward(2000)
+    const hostPeak = await checkDistanceMatch(host)
+    await Promise.all([
+      host.waitForResponse(response => new URL(response.url()).pathname === '/games/room/result'),
+      host.clock.fastForward(2000),
+    ])
     await host.locator('.whack-settlement[data-status="waiting"]').waitFor()
-    assert.match(await host.locator('.whack-settlement-score dd').innerText(), /^\d+ 米$/)
+    assert.equal(scores.get(20001), hostPeak)
+    assert.equal(await host.locator('.whack-settlement-score dd').innerText(), `${hostPeak} 米`)
+    await host.getByRole('button', { name: '调试', exact: true }).click()
+    const settlementDebug = host.getByRole('dialog', { name: '调试' })
+    assert.match(await settlementDebug.locator('pre').innerText(), /\/games\/room\/result/)
     await guest.clock.fastForward(60_000)
+    await host.locator('.whack-settlement[data-status="finished"]').waitFor({ state: 'attached' })
+    await settlementDebug.getByRole('button', { name: '调用 JSQueryInitInfo' }).click()
+    assert.match(await settlementDebug.locator('pre').innerText(), /JSQueryInitInfo 调用成功[\s\S]+"bridge": "window\.WKWebViewJavascriptBridge"[\s\S]+"id": "20001"/)
+    await settlementDebug.getByRole('button', { name: '关闭', exact: true }).click()
     for (const [playerId, page] of [[20001, host], [20002, guest]]) {
       await page.locator('.whack-settlement[data-status="finished"]').waitFor()
+      assert.equal(await page.getByRole('button', { name: '调试', exact: true }).isVisible(), true)
       assert.equal(await page.locator('.whack-settlement-score dd').first().innerText(), `${scores.get(playerId)} 米`)
       assert.equal(await page.locator('#frostline').isVisible(), false)
       assert.equal(await page.evaluate(() => window.__game.game.mode), 'attract')
@@ -230,9 +292,9 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     }
     await statusLabel.waitFor({ state: 'hidden' })
     assert.equal(scores.size, 2)
-    await guest.getByRole('button', { name: '退出游戏' }).click()
+    await checkButtonSound(guest, () => guest.getByRole('button', { name: '退出游戏' }).click())
     assert.deepEqual(await guest.evaluate(() => window.nativeWindowCalls), [
-      ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'],
+      ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'], ['close', '31'],
     ])
     console.log('smoke: both WhackGameSDK players joined, raced, submitted metres, and received the WIM result')
     console.log('smoke: spectator dismissed the start notice from outside and stayed in the lobby')
