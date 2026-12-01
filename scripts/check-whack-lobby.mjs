@@ -305,10 +305,9 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     await guest.clock.fastForward(60_000)
     await host.locator('.whack-settlement[data-status="finished"]').waitFor({ state: 'attached' })
     assert.equal(await host.locator('.whack-settlement-score dd').last().innerText(), '—')
-    const highest = Math.max(...scores.values())
+    assert.deepEqual(await host.locator('.whack-settlement-badge').allInnerTexts(), ['胜', '负'])
     broadcast('whackgroup:game_pk_result', {
       status,
-      winner_user_ids: [...scores].filter(([, score]) => score === highest).map(([id]) => id),
       players: [...scores].map(([id, score]) => ({
         user_id: id,
         user: { user_id: id, nick_name: `结算滑手${id}` },
@@ -325,6 +324,8 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       const opponentScore = `${scores.get(opponentId) / 100} 米`
       await scoreLabels.last().filter({ hasText: opponentScore }).waitFor()
       assert.deepEqual(await scoreLabels.allInnerTexts(), [`${scores.get(playerId) / 100} 米`, opponentScore])
+      assert.equal(await page.locator('.whack-settlement-status').innerText(), '本局平局')
+      assert.deepEqual(await page.locator('.whack-settlement-badge').allInnerTexts(), ['平', '平'])
       assert.deepEqual(await page.locator('.whack-settlement-player-id').allInnerTexts(), [
         `结算滑手${playerId}`, `结算滑手${opponentId}`,
       ])
@@ -339,7 +340,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'], ['close', '31'],
     ])
     console.log('smoke: the race stayed at 60 seconds and 0 metres until the 3-2-1 countdown ended')
-    console.log('smoke: a later WIM result filled in both players’ scores in metres')
+    console.log('smoke: a later WIM result omitted the winner and displayed a draw with both scores')
     console.log('smoke: spectator dismissed the start notice from outside and stayed in the lobby')
   } finally {
     await Promise.all(contexts.map(context => context.close()))

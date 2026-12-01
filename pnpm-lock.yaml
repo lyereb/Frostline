@@ -12,8 +12,8 @@ importers:
         specifier: ^0.186.1
         version: 0.186.1
       whack-game-sdk:
-        specifier: file:vendor/whack-game-sdk-0.1.37.tgz
-        version: file:vendor/whack-game-sdk-0.1.37.tgz
+        specifier: file:vendor/whack-game-sdk-0.1.38.tgz
+        version: file:vendor/whack-game-sdk-0.1.38.tgz
     devDependencies:
       '@types/three':
         specifier: ^0.186.0
@@ -438,9 +438,9 @@ packages:
       jsdom:
         optional: true
 
-  whack-game-sdk@file:vendor/whack-game-sdk-0.1.37.tgz:
-    resolution: {integrity: sha512-t07qSdculz74/LLaQ7XzcksCMxr7FwYO2FvfhBTHIh+Bw3uIoJpH8I/r3EpUdErNtow+VpbR8yjTilF01RlJ/g==, tarball: file:vendor/whack-game-sdk-0.1.37.tgz}
-    version: 0.1.37
+  whack-game-sdk@file:vendor/whack-game-sdk-0.1.38.tgz:
+    resolution: {integrity: sha512-2SG0nFjzBtYEdCdFWCGtQCSq9wF3Y8Cgypq868gIPj40OAnTnhFVvwHIElImAkFUnNKgEs5X+pVV7rqajT5oWw==, tarball: file:vendor/whack-game-sdk-0.1.38.tgz}
+    version: 0.1.38
     hasBin: true
 
   why-is-node-running@3.2.2:
@@ -710,6 +710,6 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  whack-game-sdk@file:vendor/whack-game-sdk-0.1.37.tgz: {}
+  whack-game-sdk@file:vendor/whack-game-sdk-0.1.38.tgz: {}
 
   why-is-node-running@3.2.2: {}
