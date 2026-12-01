@@ -1,6 +1,7 @@
 declare module 'whack-game-sdk' {
   interface RoundContext {
     container: HTMLElement
+    payload: { resultRules: { rule_code: string }[] }
     signal: AbortSignal
     finish(data: { scores: { type: string; score: number }[] }): boolean
   }
@@ -12,6 +13,7 @@ declare module 'whack-game-sdk' {
   }
 
   export function createAppBridge(): AppBridge
+  export const RESULT_RULE_CODES: Readonly<{ DISTANCE: 'DISTANCE'; SCORE: 'SCORE'; TIME: 'TIME' }>
 
   export function createGameSdkFromConfig(options: {
     root: HTMLElement

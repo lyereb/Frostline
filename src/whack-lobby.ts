@@ -1,4 +1,4 @@
-import { createAppBridge, createGameSdkFromConfig } from 'whack-game-sdk'
+import { createAppBridge, createGameSdkFromConfig, RESULT_RULE_CODES } from 'whack-game-sdk'
 import 'whack-game-sdk/styles.css'
 import type { FrostlineGame } from './main'
 
@@ -19,14 +19,21 @@ export async function startWhackLobby(root: HTMLElement, surface: HTMLElement, r
     title: '霜线·零点',
     onAppUser: useAppLobbyInset,
     game: {
-      async start({ container, signal, finish }) {
+      async start({ container, payload, signal, finish }) {
         const game = await ready
         if (signal.aborted) return
         activeGame = game
         container.append(surface)
         surface.hidden = false
         const { distanceMeters } = await game.playDistanceMatch(signal)
-        if (!signal.aborted) finish({ scores: [{ type: 'MAX_SCORE', score: distanceMeters }] })
+        if (signal.aborted) return
+        const codes = payload.resultRules.length ? payload.resultRules.map(rule => rule?.rule_code) : [RESULT_RULE_CODES.DISTANCE]
+        const scores = []
+        if (codes.includes(RESULT_RULE_CODES.DISTANCE)) {
+          scores.push({ type: RESULT_RULE_CODES.DISTANCE, score: distanceMeters * 100 })
+        }
+        if (codes.includes('MAX_SCORE')) scores.push({ type: 'MAX_SCORE', score: distanceMeters })
+        finish({ scores })
       },
       stop() {
         surface.hidden = true

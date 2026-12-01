@@ -4,7 +4,7 @@ import { checkDistanceMatch } from './check-distance-match.mjs'
 // Exercise the shipped SDK with two isolated browser sessions and the documented wire protocol.
 export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
   const room = { group_id: 0, game_id: 31, chat_room_id: 'G_frostline' }
-  const rule = { rule_code: 'MAX_SCORE', result_direction: 2, priority_weight: 1, rule_config: '{"unit":"米"}' }
+  const rule = { rule_code: 'DISTANCE', result_direction: 2, priority_weight: 1, rule_config: '{"unit":"centimeter"}' }
   const players = [{ index: 1, status: 1, user: { user_id: 20001, nick_name: '滑手一' } }]
   const sockets = new Set()
   const scores = new Map()
@@ -123,7 +123,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
           const submitted = JSON.parse(params.get('scores'))
           assert.equal(submitted.length, 1)
           assert.deepEqual(Object.keys(submitted[0]).sort(), ['score', 'type'])
-          assert.equal(submitted[0].type, 'MAX_SCORE')
+          assert.equal(submitted[0].type, rule.rule_code)
           assert.ok(Number.isInteger(submitted[0].score) && submitted[0].score > 0)
           assert.equal(scores.has(userId), false)
           scores.set(userId, submitted[0].score)
@@ -134,7 +134,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
             broadcast('whackgroup:game_pk_result', {
               ...room, status,
               winner_user_ids: [...scores].filter(([, score]) => score === highest).map(([id]) => id),
-              member_scores: [...scores].map(([id, score]) => ({ user_id: id, type: 'MAX_SCORE', score })),
+              member_scores: [...scores].map(([id, score]) => ({ user_id: id, type: rule.rule_code, score })),
             })
           }
           break
@@ -270,7 +270,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       host.clock.fastForward(2000),
     ])
     await host.locator('.whack-settlement[data-status="waiting"]').waitFor()
-    assert.equal(scores.get(20001), hostPeak)
+    assert.equal(scores.get(20001), hostPeak * 100)
     assert.equal(await host.locator('.whack-settlement-score dd').innerText(), `${hostPeak} 米`)
     assert.equal(await host.getByRole('button', { name: '上传排行榜' }).count(), 0)
     await host.getByRole('button', { name: '调试', exact: true }).click()
@@ -284,7 +284,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     for (const [playerId, page] of [[20001, host], [20002, guest]]) {
       await page.locator('.whack-settlement[data-status="finished"]').waitFor()
       assert.equal(await page.getByRole('button', { name: '调试', exact: true }).isVisible(), true)
-      assert.equal(await page.locator('.whack-settlement-score dd').first().innerText(), `${scores.get(playerId)} 米`)
+      assert.equal(await page.locator('.whack-settlement-score dd').first().innerText(), `${scores.get(playerId) / 100} 米`)
       assert.equal(await page.locator('#frostline').isVisible(), false)
       assert.equal(await page.evaluate(() => window.__game.game.mode), 'attract')
       assert.equal(await page.getByRole('button', { name: '上传排行榜' }).count(), 0)
@@ -295,7 +295,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.deepEqual(await guest.evaluate(() => window.nativeWindowCalls), [
       ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'], ['close', '31'],
     ])
-    console.log('smoke: both WhackGameSDK players joined, raced, submitted metres, and received the WIM result')
+    console.log('smoke: both players submitted centimetres and saw the WIM result in metres')
     console.log('smoke: spectator dismissed the start notice from outside and stayed in the lobby')
   } finally {
     await Promise.all(contexts.map(context => context.close()))
