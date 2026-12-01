@@ -272,6 +272,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     await host.locator('.whack-settlement[data-status="waiting"]').waitFor()
     assert.equal(scores.get(20001), hostPeak)
     assert.equal(await host.locator('.whack-settlement-score dd').innerText(), `${hostPeak} 米`)
+    assert.equal(await host.getByRole('button', { name: '上传排行榜' }).count(), 0)
     await host.getByRole('button', { name: '调试', exact: true }).click()
     const settlementDebug = host.getByRole('dialog', { name: '调试' })
     assert.match(await settlementDebug.locator('pre').innerText(), /\/games\/room\/result/)
@@ -286,9 +287,7 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
       assert.equal(await page.locator('.whack-settlement-score dd').first().innerText(), `${scores.get(playerId)} 米`)
       assert.equal(await page.locator('#frostline').isVisible(), false)
       assert.equal(await page.evaluate(() => window.__game.game.mode), 'attract')
-      const upload = page.getByRole('button', { name: '上传排行榜' })
-      await upload.click({ force: true })
-      assert.equal(await page.locator('.whack-sdk-toast[data-visible]').innerText(), '当前游戏未接入排行榜')
+      assert.equal(await page.getByRole('button', { name: '上传排行榜' }).count(), 0)
     }
     await statusLabel.waitFor({ state: 'hidden' })
     assert.equal(scores.size, 2)
