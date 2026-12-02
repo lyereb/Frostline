@@ -102,12 +102,21 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
           break
         case '/games/room/apply': {
           const user = { user_id: userId, nick_name: '滑手二' }
-          assert.equal(params.get('status'), '1')
+          const applyStatus = params.get('status')
           assert.equal(params.get('index'), '2')
           assert.equal(params.get('user_id'), String(userId))
-          players.push({ index: 2, status: 1, user })
-          await respond(null)
-          broadcast('game_room_apply', { user, index: 2 })
+          if (applyStatus === '1') {
+            players.push({ index: 2, status: 1, user })
+            await respond(null)
+            broadcast('game_room_apply', { user, index: 2 })
+          } else {
+            assert.equal(applyStatus, '0')
+            const seat = players.findIndex(player => player.user?.user_id === userId)
+            assert.notEqual(seat, -1)
+            players.splice(seat, 1)
+            await respond(null)
+            broadcast('game_room_unapply', { user, index: 2 })
+          }
           break
         }
         case '/games/room/start':
@@ -201,6 +210,13 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.equal(await spectatorToast.innerText(), '宿主未提供最小化接口')
     await spectator.locator('.whack-duel').waitFor()
     await spectator.getByRole('button', { name: '关闭游戏' }).click()
+    const spectatorConfirm = spectator.getByRole('dialog', { name: '确认关闭游戏' })
+    await spectatorConfirm.waitFor()
+    assert.equal(await spectatorConfirm.locator('.whack-duel-confirm-message').innerText(), '确定要退出当前游戏吗？')
+    await spectatorConfirm.getByRole('button', { name: '取消', exact: true }).click()
+    await spectatorConfirm.waitFor({ state: 'hidden' })
+    await spectator.getByRole('button', { name: '关闭游戏' }).click()
+    await spectatorConfirm.getByRole('button', { name: '确认', exact: true }).click()
     assert.equal(await spectatorToast.innerText(), '宿主未提供关闭游戏接口')
     await start.click({ force: true })
     assert.equal(await host.locator('.whack-sdk-toast[data-visible]').innerText(), '等待玩家加入')
@@ -219,14 +235,25 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     await checkButtonSound(guest, () => emptySeat.click())
     await guest.getByRole('button', { name: '取消报名', exact: true }).waitFor()
     await guestMinimize.click()
+    const guestConfirm = guest.getByRole('dialog', { name: '确认关闭游戏' })
     await guest.evaluate(() => { window.rejectNativeClose = true })
     await guestClose.click()
+    await guestConfirm.waitFor()
+    assert.equal(
+      await guestConfirm.locator('.whack-duel-confirm-message').innerText(),
+      '退出前将自动取消报名，确定要关闭游戏吗？',
+    )
+    await guestConfirm.getByRole('button', { name: '确认', exact: true }).click()
     assert.equal(await guest.locator('.whack-sdk-toast[data-visible]').innerText(), '当前无法关闭游戏')
+    await emptySeat.waitFor()
     await guest.evaluate(() => {
       window.rejectNativeClose = false
       window.throwNativeClose = true
     })
     await guestClose.click()
+    await guestConfirm.waitFor()
+    assert.equal(await guestConfirm.locator('.whack-duel-confirm-message').innerText(), '确定要退出当前游戏吗？')
+    await guestConfirm.getByRole('button', { name: '确认', exact: true }).click()
     assert.equal(await guest.locator('.whack-sdk-toast[data-visible]').innerText(), '关闭游戏失败，请重试')
     await checkButtonSound(guest, () => guest.getByRole('button', { name: '调试', exact: true }).click())
     const closeDebug = guest.getByRole('dialog', { name: '调试' })
@@ -242,6 +269,8 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     assert.deepEqual(await guest.evaluate(() => window.nativeWindowCalls), [
       ['hide', '31', 0], ['hide', '31', 1], ['close', '31'], ['close', '31'],
     ])
+    await emptySeat.click()
+    await guest.getByRole('button', { name: '取消报名', exact: true }).waitFor()
     for (const page of [host, guest]) {
       await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 5000))
     }

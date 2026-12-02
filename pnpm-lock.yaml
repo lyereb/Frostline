@@ -439,7 +439,7 @@ packages:
         optional: true
 
   whack-game-sdk@file:vendor/whack-game-sdk-0.1.40.tgz:
-    resolution: {integrity: sha512-AadKaJb247UgI21GcpCuiY0OGfyP8uNMJKLARJZ3+fzke3SybHCZbynwFmkqITVAhBHCoYdlaUJnzPOA3YRqIg==, tarball: file:vendor/whack-game-sdk-0.1.40.tgz}
+    resolution: {integrity: sha512-3MXQjjNjNHqky79+EFBr+CgJQOP9tEpkqYw/LZF5CIARIqcs+DCTUUQAciAkMutBxbHQ8X2dZ7QQLjVdm99KNA==, tarball: file:vendor/whack-game-sdk-0.1.40.tgz}
     version: 0.1.40
     hasBin: true
 
