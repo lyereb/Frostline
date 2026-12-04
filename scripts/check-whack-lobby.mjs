@@ -176,10 +176,15 @@ export async function checkWhackLobby(browser, baseUrl, screenshotsDir) {
     }
     const versus = await host.locator('.whack-duel-versus').boundingBox()
     const seat = await host.locator('.whack-duel-seat[data-slot="0"]').boundingBox()
-    assert.ok(versus && seat)
+    const hero = await host.locator('.whack-duel-hero').boundingBox()
+    const roster = await host.locator('.whack-duel-roster').boundingBox()
+    const rules = await host.locator('.whack-duel-rules').boundingBox()
+    assert.ok(versus && seat && hero && roster && rules)
     const centerY = versus.y + versus.height / 2
     assert.ok(Math.abs(centerY - (seat.y + seat.height / 2)) < 1)
-    assert.ok(centerY > mobile.height * 0.4 && centerY < mobile.height / 2)
+    assert.ok(hero.y + hero.height <= seat.y)
+    assert.ok(seat.y + seat.height <= roster.y)
+    assert.ok(roster.y + roster.height <= rules.y)
     const minimize = host.getByRole('button', { name: '最小化大厅' })
     const close = host.getByRole('button', { name: '关闭游戏' })
     const left = await minimize.boundingBox()

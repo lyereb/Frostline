@@ -1,5 +1,6 @@
 {
-  "version": "1.41",
+  "version": "1.46",
+  "orientation": "portrait",
   "title": "霜线·零点",
   "lobby": {
     "mode": "duel",

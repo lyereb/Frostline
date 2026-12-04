@@ -7,7 +7,7 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
   const roomUrl = `${baseUrl}?${new URLSearchParams(room)}`
 
   async function checkFailure(page, expectedLog) {
-    await page.locator('#whack-root [data-screen="lobby"]').waitFor()
+    await page.locator('#whack-root .whack-sdk-screen[data-screen="lobby"]').waitFor()
     const notice = page.getByRole('dialog', { name: '服务器连接失败' })
     await notice.waitFor()
     assert.equal(await page.locator('#frostline').isVisible(), false)
@@ -239,7 +239,7 @@ export async function checkWhackConnection(browser, baseUrl, screenshotsDir) {
     await page.getByRole('dialog', { name: '服务器连接失败' }).waitFor()
     assert.equal(await page.getByRole('button', { name: '调试', exact: true }).count(), 0)
     assert.equal(await page.locator('.whack-sdk > .whack-sdk-header').count(), 0)
-    assert.equal(await page.locator('#whack-root [data-screen="lobby"]').isVisible(), true)
+    assert.equal(await page.locator('#whack-root .whack-sdk-screen[data-screen="lobby"]').isVisible(), true)
     console.log('smoke: SDK lobby distinguishes released rooms from HTTP and WebSocket failures')
   } finally {
     await context.close()
