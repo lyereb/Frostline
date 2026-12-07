@@ -41,7 +41,7 @@ Configure Frostline on the game server with the `DISTANCE` rule, `result_directi
 `rule_config: "{\"unit\":\"centimeter\"}"`. Rooms still configured with `MAX_SCORE` submit metres.
 Allow time for the 60-second race and the final score request before
 the server's deadline. The release script sets `roomApiBaseUrl` and `roomWsUrl` per archive. The test
-archive uses `wss://api-test.whackgroup.com/im/ws` and production uses `wss://api.whackgroup.com/ws`.
+archive uses `wss://api-test.whackgroup.com/im/ws` and production uses `wss://wim.whackgroup.com/ws`.
 
 On Windows, install the project dependencies once with `npx --yes pnpm@10.18.0 install --frozen-lockfile`.
 Run `打包游戏.cmd` once to build `release/Game-test.zip` for `https://api-test.whackgroup.com` with the

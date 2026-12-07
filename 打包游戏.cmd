@@ -46,7 +46,7 @@ try {
         @{
             archive = $env:WHACK_PACK_ARCHIVE
             api = 'https://api.whackgroup.com'
-            wim = 'wss://api.whackgroup.com/ws'
+            wim = 'wss://wim.whackgroup.com/ws'
             debugEnabled = $false
             includeAnalytics = $true
         }
